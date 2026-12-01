@@ -25,6 +25,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun test
       # Fails while "[add ...]" placeholders remain in src/data/portfolio.js (ALLOW_PLACEHOLDERS is deliberately unset).
+      # The build also writes one index.html per address (/portfolio/, /resume/, /model-diskrit-tugas/) and 404.html.
       - run: bun run build
       - uses: actions/upload-pages-artifact@v3
         with:

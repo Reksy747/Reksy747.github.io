@@ -57,32 +57,77 @@ test('terminal lines survive mode switches', () => {
   setMode('terminal'); setMode('gui'); setMode('terminal')
   expect(store.terminal.lines).toEqual([{ type: 'in', text: 'help' }])
 })
-test('initStore reads location; startUrlSync writes it and handles popstate', () => {
+// a window whose replaceState really updates its location, like a browser
+function makeWin(pathname, search = '', hash = '') {
   const calls = []
   const listeners = {}
   const win = {
-    location: { pathname: '/', search: '?mode=gui', hash: '#skills' },
-    history: { replaceState: (_a, _b, u) => calls.push(u) },
+    location: { pathname, search, hash },
+    history: {
+      replaceState: (_a, _b, url) => {
+        calls.push(url)
+        const h = url.indexOf('#')
+        win.location.hash = h < 0 ? '' : url.slice(h)
+        win.location.search = ''
+        win.location.pathname = h < 0 ? url : url.slice(0, h)
+      },
+    },
     addEventListener: (n, f) => { listeners[n] = f },
   }
+  return { win, calls, listeners }
+}
+
+test('initStore reads the path and hash', () => {
+  const { win } = makeWin('/portfolio/', '', '#skills')
   initStore(win)
   expect(store.mode).toBe('gui')
   expect(store.section).toBe('skills')
+})
+
+test('startUrlSync writes path-based urls and handles popstate', () => {
+  const { win, calls, listeners } = makeWin('/portfolio/', '', '#skills')
+  initStore(win)
   startUrlSync(win)
+  expect(calls).toEqual([]) // already clean: nothing to rewrite
   setSection('about')
   return Promise.resolve().then(() => {
-    expect(calls.at(-1)).toBe('/?mode=gui#about')
-    setMode('terminal') // the default mode must drop the query, not just change the hash
+    expect(calls.at(-1)).toBe('/portfolio/#about')
+    setMode('terminal') // the terminal lives at the root, so the path changes with the view
   }).then(() => {
     expect(calls.at(-1)).toBe('/#about')
     setSection(null)
   }).then(() => {
     expect(calls.at(-1)).toBe('/')
-    win.location.search = ''; win.location.hash = '#contact'
+    win.location.pathname = '/'; win.location.hash = '#contact'
     listeners.popstate()
     expect(store.mode).toBe('terminal')
     expect(store.section).toBe('contact')
   })
+})
+
+test('an old ?mode= link opens the right view and is rewritten to its path', () => {
+  const { win, calls } = makeWin('/', '?mode=gui', '#skills')
+  initStore(win)
+  startUrlSync(win)
+  expect(store.mode).toBe('gui')
+  expect(store.section).toBe('skills')
+  expect(calls[0]).toBe('/portfolio/#skills')
+})
+
+test('an unknown path shows the terminal and is rewritten to /', () => {
+  const { win, calls } = makeWin('/nope', '', '')
+  initStore(win)
+  startUrlSync(win)
+  expect(store.mode).toBe('terminal')
+  expect(calls[0]).toBe('/')
+})
+
+test('the assignment view is reachable at its own path', () => {
+  const { win, calls } = makeWin('/model-diskrit-tugas/', '', '')
+  initStore(win)
+  startUrlSync(win)
+  expect(store.mode).toBe('discret')
+  expect(calls).toEqual([])
 })
 
 test('loadPersisted keeps only well-formed todos', () => {

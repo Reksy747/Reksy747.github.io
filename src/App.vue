@@ -1,23 +1,35 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { store } from './state/store.js'
 import BootScreen from './components/BootScreen.vue'
 import ResumeView from './views/ResumeView.vue'
 
-// both heavy views load on demand: the terminal is the first page and the GUI pulls in the UI library
+// heavy views load on demand: the terminal is the first page, the GUI pulls in the UI library,
+// and the Struktur Diskret assignment is only fetched by whoever opens its own address
 const loadTerminal = () => import('./views/TerminalView.vue')
 const loadGui = () => import('./views/GuiView.vue')
-const TerminalView = defineAsyncComponent(loadTerminal)
-const GuiView = defineAsyncComponent(loadGui)
+const loadDiscret = () => import('./views/DiscretView.vue')
+const views = {
+  terminal: defineAsyncComponent(loadTerminal),
+  gui: defineAsyncComponent(loadGui),
+  resume: ResumeView,
+  discret: defineAsyncComponent(loadDiscret),
+}
 
-// fetch the other chunk once the first view is idle, so switching modes does not flash an empty screen
+// fetch the other portfolio view once the first one is idle, so switching does not flash an empty screen
 onMounted(() => {
+  if (store.mode === 'discret') return // the assignment page has nothing to switch to
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500))
   idle(() => (store.mode === 'terminal' ? loadGui() : loadTerminal()).catch(() => {})) // a failed prefetch is not an error worth showing
 })
-// first load only (switching modes does not remount App); never in the print view
-const booting = ref(store.mode !== 'resume')
-const view = computed(() => (store.mode === 'terminal' ? TerminalView : store.mode === 'resume' ? ResumeView : GuiView))
+
+// first load only (switching modes does not remount App); the splash belongs to the portfolio views only
+const booting = ref(store.mode === 'terminal' || store.mode === 'gui')
+const view = computed(() => (Object.hasOwn(views, store.mode) ? views[store.mode] : views.terminal))
+
+const baseTitle = document.title
+const TITLES = { discret: 'Penjadwal Ujian Bebas Bentrok | Struktur Diskret' }
+watch(() => store.mode, (m) => { document.title = Object.hasOwn(TITLES, m) ? TITLES[m] : baseTitle }, { immediate: true })
 </script>
 
 <template>
