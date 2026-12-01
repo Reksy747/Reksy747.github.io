@@ -11,7 +11,7 @@ export const pinia = createPinia()
 
 const useStore = defineStore('portfolio', {
   state: () => ({
-    mode: 'terminal', // the first page is the terminal; the `gui` command (or ?mode=gui) opens the resume site
+    mode: 'terminal', // the first page is the terminal; the `gui` command (or the /portfolio/ address) opens the resume site
     section: null,
     theme: 'ink',
     guiTheme: 'dark',
@@ -44,7 +44,7 @@ export function savePersisted(storage) {
 }
 
 function applyLocation(win) {
-  const { mode, section } = parseLocation(win.location.search, win.location.hash)
+  const { mode, section } = parseLocation(win.location.pathname, win.location.search, win.location.hash)
   store.mode = mode
   store.section = section
 }
@@ -55,7 +55,10 @@ export function initStore(win = window) {
 }
 
 export function startUrlSync(win = window) {
-  // always prefix the path: a bare '#x' would resolve against the old URL and keep the old '?mode=...'
-  watch(() => [store.mode, store.section], () => win.history.replaceState(null, '', win.location.pathname + buildLocation(store.mode, store.section)))
+  const write = () => win.history.replaceState(null, '', buildLocation(store.mode, store.section))
+  // an old ?mode= link or an unknown path is rewritten once, to the canonical path of the view it opened
+  const { pathname, search, hash } = win.location
+  if (pathname + search + hash !== buildLocation(store.mode, store.section)) write()
+  watch(() => [store.mode, store.section], write)
   win.addEventListener('popstate', () => applyLocation(win))
 }

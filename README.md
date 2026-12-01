@@ -2,13 +2,14 @@
 
 Personal portfolio of Petrus Chanel Reksy Arfila (DevOps / SRE engineer, Jakarta), live at <https://reksy747.github.io/>.
 
-The site has three views over **one data file**:
+One project and one site, told apart only by the address. The portfolio views share **one data file**:
 
-- **Terminal** (the first page): an interactive shell with commands such as `experience`, `projects` and `weather`.
-- **GUI**: a dark resume page with a profile panel, sticky section tabs and experience entries.
-- **Resume**: a printable layout for "Save as PDF".
+- **Terminal** (`/`, the first page): an interactive shell with commands such as `experience`, `projects` and `weather`.
+- **GUI** (`/portfolio/`): a dark resume page with a profile panel, sticky section tabs and experience entries.
+- **Resume** (`/resume/`): a printable layout for "Save as PDF".
+- **Tugas Struktur Diskret** (`/model-diskrit-tugas/`): a separate small app, an exam scheduler that uses graph coloring.
 
-Switch views at any time without losing your place.
+Switch between the portfolio views at any time without losing your place.
 
 ## Stack
 
@@ -34,11 +35,24 @@ bun run preview    # serve the production build locally
 | URL | View |
 |---|---|
 | `/` | Terminal (default) |
-| `/?mode=gui` | GUI resume site |
-| `/?mode=resume` | Printable resume |
+| `/portfolio/` | GUI resume site |
+| `/resume/` | Printable resume |
+| `/model-diskrit-tugas/` | Tugas Struktur Diskret (exam scheduler) |
 | `#experience`, `#skills`, … | Jump to a section (`about`, `experience`, `projects`, `skills`, `education`, `contact`) |
 
-Type `gui` in the terminal to open the GUI. The terminal and GUI buttons switch back.
+Type `gui` in the terminal to open the GUI. The terminal and GUI buttons switch back. Old links such as `/?mode=gui#skills` still work and are rewritten to `/portfolio/#skills`; an unknown address opens the terminal.
+
+## Tugas Struktur Diskret
+
+An exam scheduler for the Struktur Diskret assignment (point 4, program or application). Details, the model and the algorithms are in [`src/discret/README.md`](src/discret/README.md). To run it, use the same commands as the rest of the project:
+
+```sh
+bun install
+bun run dev        # then open http://localhost:5173/model-diskrit-tugas/
+bun test           # includes the assignment's model tests in tests/discret/
+```
+
+It lives in `src/discret/` (model, components, sample data) and `src/views/DiscretView.vue`, loads only when its address is opened, and its styles are scoped to `.discret` (a test enforces this) so they cannot affect the portfolio.
 
 ## Terminal commands
 
@@ -80,18 +94,20 @@ src/
   state/                    Pinia store, URL <-> mode/section sync, persistence
   terminal/                 command engine, parser, themes, banner, weather, calc
     commands/               content, shell and tool commands
-  views/                    TerminalView, GuiView, ResumeView
+  views/                    TerminalView, GuiView, ResumeView, DiscretView
   gui/                      GUI components, helpers and the Naive UI theme
+  discret/                  Tugas Struktur Diskret: model, components, sample data, README
   components/BootScreen.vue first-load splash
-  styles/                   tokens, base, GUI, terminal and print SCSS
+  styles/                   tokens, base, GUI, terminal, print and discret SCSS
 scripts/check-placeholders.js   build gate for unfilled placeholders
-tests/                      bun test suites
+scripts/copy-routes.js          after the build, one index.html per address plus 404.html
+tests/                      bun test suites (tests/discret/ for the assignment)
 .github/workflows/deploy.yml    build and deploy to GitHub Pages
 ```
 
 ## Deployment
 
-`.github/workflows/deploy.yml` runs on every push to `master` (and on manual dispatch): `bun install --frozen-lockfile`, `bun test`, `bun run build`, then it publishes `dist/` to GitHub Pages.
+`.github/workflows/deploy.yml` runs on every push to `master` (and on manual dispatch): `bun install --frozen-lockfile`, `bun test`, `bun run build`, then it publishes `dist/` to GitHub Pages. The build copies `index.html` into `portfolio/`, `resume/` and `model-diskrit-tugas/` (and `404.html`) so every address answers 200 when opened or refreshed.
 
 One-time setup: in the repository go to **Settings, Pages** and set **Source** to **GitHub Actions**. Commit `bun.lock`, because the frozen-lockfile install fails without it.
 
